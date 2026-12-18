@@ -32,6 +32,9 @@ going.** Every idea goes there (there is no other list), only his ideas.
 - Fewer alert marks: no off-screen ! marks. He does NOT want the aim marker past the crosshair.
 - Voice is scrapped (text chat, ping wheel, map instead); don't bring it back unless he asks.
 - Hosting is VPN / home network only, never the open internet. No installer: the zip is fine.
+  Exception he chose 2026-12-18: a copy runs on his own server at https://bushbushbush.com:8443/,
+  locked behind his website key (only people he sends it to). It is set up and updated from the
+  vibin8n project (its docs/website.md, "R62D in the browser"); it does not update by itself.
 - The server only runs while the game is open; don't leave one running after tests.
 - Don't start long background runs (e.g. 20-minute pro practice) without asking him.
 - Bot ranks: Copper/Bronze dumb, Silver/Gold casual, Diamond dedicated, Champion top 0.8%, Pros best.
