@@ -1558,7 +1558,7 @@ function renderLobby(s) {
   if (s.md && MODE_TAB[curPage]) { if (st.wantMode && s.md !== st.wantMode && s.ph === PHASE.LOBBY && !st.modeSent) { st.modeSent = 1; send({ t: 'lobby', a: 'mode', id: st.wantMode }); } else if (s.md === st.wantMode) st.wantMode = null; /* done: after this a friend may change it */ setText('pageTitle', (MODES[s.md] || MODES.quick).name); st.lastMode = s.md; }
   // the address friends type to join (the first network card is the wired one)
   if (st.addr === undefined || (st.addrT && performance.now() - st.addrT > 3000)) { st.addr = st.addr || null; st.addrT = performance.now(); fetch('/api/addr').then(r => r.json()).then(a => { st.addr = a; }).catch(() => { setTimeout(() => { st.addr = undefined; }, 3000); }); }
-  const u = st.addr && !st.addr.local && st.addr.urls[0], jt = !u ? '' : `Hosting · code ${showCode(u.code)} · friends click JOIN A GAME and type it${u.homelab ? '' : ' · homelab VPN off: home network only'}`;
+  const u = st.addr && !st.addr.local && st.addr.urls[0], jt = !u ? '' : `Hosting · code ${showCode(u.code)} · friends click JOIN A GAME and type it`;
   setText('hostCode', u ? 'CODE ' + showCode(u.code) : 'Let friends join');
   if ($('joinAddr').textContent !== jt) $('joinAddr').textContent = jt;
   for (const b of ['lanBtn', 'pLan']) $(b).classList.toggle('hidden', !!(st.addr && st.addr.local)); // the program's PLAY: this computer only, nobody to invite
@@ -5322,7 +5322,7 @@ for (const b of $('inputSeg').querySelectorAll('button')) {
   dz.addEventListener('input', () => { setTiltDead(+dz.value); show(); }); }
 // ---- HOST (was OPEN TO LAN; he asked, like Minecraft, then for HOST / JOIN with a code): the address and a QR code for phones, and which computer + version this is ----
 const lanText = a => a ? `${a.host} · version ${a.version.id}${a.version.date ? ' (' + a.version.date + ')' : ''}` : '';
-// OPEN TO LAN (he asked: always current with the right VPN): the homelab VPN address is the main one (and the code)
+// OPEN TO LAN (he asked: always current with the right VPN): a VPN address is the main one (and the code)
 // whenever the VPN is on; the dialog asks again every 2 s while it is open, so turning the VPN on or off shows at once.
 function lanFill() {
   fetch('/api/meta').then(r => r.json()).then(m => { for (const k of ['ops', 'guns']) if (m && m[k]) { for (const x of Object.keys(META[k])) delete META[k][x]; Object.assign(META[k], m[k]); } }).catch(() => {}); // default loadouts = the pros' current meta (he asked)
@@ -5331,10 +5331,8 @@ function lanFill() {
     if (key === st.lanKey) return; st.lanKey = key;
     if (!main) { $('lanCode').textContent = '—'; $('lanUrl').textContent = 'No network found: is this computer connected?'; $('lanOther').innerHTML = ''; return; }
     drawQr($('lanQr'), main.url, 7); $('lanCode').textContent = showCode(main.code); $('lanCode').classList.toggle('long', main.code.length > 5);
-    const vpnOff = !a.urls.some(u => u.homelab);
-    $('lanUrl').innerHTML = `<b>${esc(main.url)}</b><span>over ${esc(main.net)}${main.homelab ? ': friends on the VPN join here' : ''}</span>`;
-    $('lanOther').innerHTML = (vpnOff ? '<div class="warn">The homelab VPN is off: only people on your home network can join. Turn it on and this updates by itself.</div>' : '')
-      + a.urls.filter(u => u !== main).map(u => `<div><b>${esc(showCode(u.code))}</b> · ${esc(u.url)} <span>(${esc(u.net)}${u.vpn ? '' : ', people on your home network'})</span></div>`).join('');
+    $('lanUrl').innerHTML = `<b>${esc(main.url)}</b><span>over ${esc(main.net)}</span>`;
+    $('lanOther').innerHTML = a.urls.filter(u => u !== main).map(u => `<div><b>${esc(showCode(u.code))}</b> · ${esc(u.url)} <span>(${esc(u.net)}${u.vpn ? '' : ', people on your home network'})</span></div>`).join('');
     $('lanServer').textContent = 'Running on ' + lanText(a);
   }).catch(() => { st.lanKey = null; $('lanUrl').textContent = 'Could not reach the game server.'; });
 }
@@ -5428,7 +5426,7 @@ async function joinByCode() {
     const q = new URLSearchParams(location.search), keep = new URLSearchParams();
     for (const k of ['app', 'touch']) if (q.has(k)) keep.set(k, q.get(k));
     setTimeout(() => { location.href = base + '/' + (keep.toString() ? '?' + keep : ''); }, 400);
-  } catch { audio.ui('back'); msg('No game answered. Is your friend hosting, and are you both on the homelab VPN (or the same home network)?'); }
+  } catch { audio.ui('back'); msg('No game answered. Is your friend hosting, and are you both on the same home network (or VPN)?'); }
 }
 $('codeGo').onclick = joinByCode;
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); joinByCode(); } });

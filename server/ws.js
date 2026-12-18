@@ -46,11 +46,13 @@ export class Socket extends EventEmitter {
       if (op === 0x9) { this.frame(0xA, payload); continue; }
       if (op === 0x1 || op === 0x0) {
         if (op === 0x1) this.zipped = !!rsv1;
-        this.parts.push(payload);
+        this.parts.push(payload); this.partsLen = (this.partsLen || 0) + payload.length;
+        if (this.partsLen > 1 << 20) return this.close(); // a message split into pieces still may not pass 1 MB
         if (fin) {
-          let data = Buffer.concat(this.parts); this.parts = [];
-          if (this.zipped) { try { data = zlib.inflateRawSync(Buffer.concat([data, TAIL]), { finishFlush: zlib.constants.Z_SYNC_FLUSH }); } catch { return this.close(); } }
-          this.emit('message', data.toString('utf8'));
+          let data = Buffer.concat(this.parts); this.parts = []; this.partsLen = 0;
+          if (this.zipped) { try { data = zlib.inflateRawSync(Buffer.concat([data, TAIL]), { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength: 4 << 20 }); } catch { return this.close(); } } // a tiny message that unpacks to gigabytes is refused
+          // a message the game trips over drops that one player, not the whole server (it used to take every game down)
+          try { this.emit('message', data.toString('utf8')); } catch (e) { console.log('A message from a player broke something (they were let go): ' + (e && e.stack || e)); return this.close(); }
         }
       }
     }

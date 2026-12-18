@@ -36,9 +36,10 @@ const server = http.createServer((req, res) => {
   if (req.url.startsWith('/api/')) return api(req, res);
   let url = decodeURIComponent(req.url.split('?')[0]);
   if (url === '/') url = '/index.html';
-  const base = url.startsWith('/shared/') ? ROOT : path.join(ROOT, 'public');
-  const file = path.normalize(path.join(base, url));
-  if (!file.startsWith(base)) { res.writeHead(403); return res.end(); }
+  const shared = url.startsWith('/shared/'), base = shared ? path.join(ROOT, 'shared') : path.join(ROOT, 'public');
+  const file = path.normalize(path.join(base, shared ? url.slice(7) : url));
+  // only the game's own page files: /shared/../server/... used to hand out the server's code
+  if (!file.startsWith(base + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('not found'); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
@@ -81,19 +82,14 @@ function api(req, res) {
   // the addresses friends type to join this server (shown in the lobby)
   if (u.pathname === '/api/addr') {
     const urls = [];
-    // OPEN TO LAN (he asked: always the right VPN, whatever else he is connected to): read fresh on every ask, so it
-    // follows the VPN going on or off. The homelab VPN (wg-homelab, 10.10.0.x) first whenever it is up, then any other
-    // VPN, then the home network (cable, then Wi-Fi). Virtual networks (containers, virtual machines) are left out.
+    // OPEN TO LAN: a VPN first whenever one is up, then the home network (cable, then Wi-Fi). Virtual networks
+    // (containers, virtual machines) are left out. (The homelab VPN and Lando's home server were taken out 2026-12-18:
+    // R62D is hosted on his own server now.)
     for (const [dev, list] of Object.entries(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal && !/^(docker|br-|veth|virbr|vboxnet|vmnet|lxc|podman|cni)/.test(dev)) {
-      const homelab = dev === 'wg-homelab' || a.address.startsWith('10.10.0.'), vpn = homelab || /^(wg|tun|tap|tailscale|zt|nordlynx|proton|mullvad)/.test(dev), wifi = /^wl/.test(dev);
-      urls.push({ url: `http://${a.address}:${PORT}`, code: makeCode(a.address, PORT), vpn, homelab, net: homelab ? 'homelab VPN' : vpn ? `VPN (${dev})` : wifi ? 'Wi-Fi' : 'cable' });
+      const vpn = /^(wg|tun|tap|tailscale|zt|nordlynx|proton|mullvad)/.test(dev), wifi = /^wl/.test(dev);
+      urls.push({ url: `http://${a.address}:${PORT}`, code: makeCode(a.address, PORT), vpn, net: vpn ? `VPN (${dev})` : wifi ? 'Wi-Fi' : 'cable' });
     }
-    const rank = u => (u.pub ? -1 : u.homelab ? 0 : u.vpn ? 1 : u.net === 'Wi-Fi' ? 3 : 2);
-    // R62D_PUBLIC_URL: the address players really reach this server at, when it is not one of its own (Lando's
-    // mini-server sits behind the homelab firewall: its own address, 192.168.100.x, is one nobody can reach; players use
-    // http://192.168.1.76:6262). It goes first, with its own join code (found 2026-11-18: the homelab showed the wrong one).
-    const pub = process.env.R62D_PUBLIC_URL; if (pub) try { const pu = new URL(pub), pp = +pu.port || PORT;
-      urls.unshift({ url: `http://${pu.hostname}:${pp}`, code: /^\d+\.\d+\.\d+\.\d+$/.test(pu.hostname) ? makeCode(pu.hostname, pp) : undefined, vpn: true, homelab: true, pub: true, net: 'homelab' }); } catch {}
+    const rank = u => (u.vpn ? 1 : u.net === 'Wi-Fi' ? 3 : 2);
     urls.sort((a, b) => rank(a) - rank(b));
     res.setHeader('Access-Control-Allow-Origin', '*'); // JOIN on a friend's copy checks this game is here before going to it
     return json(200, { urls, host: os.hostname(), version: VERSION, port: PORT, players: humans(), local: BIND === '127.0.0.1' });
@@ -128,6 +124,7 @@ function api(req, res) {
 const game = new Game();
 // /ws?tut=1 gets its own private tutorial match (/ws?free=1 a free-play one), gone when that player leaves it
 const tutorials = new Set();
+const MAX_SIDE_GAMES = Number(process.env.R62D_MAX_SIDE_GAMES) || 12;
 // ESPORTS TV someone left (he asked): kept 20 s, paused, in case they come straight back (same key = the same broadcast),
 // then closed so it never slows down a real match
 const TV_HOLD_MS = +process.env.R62D_TV_HOLD_MS || 20000, heldTv = new Map();
@@ -137,6 +134,7 @@ attachWebSocket(server, '/ws', (sock, req) => {
   if (rp) { const v = new ReplayView(sock, rp[1]); replayViews.add(v); sock.on('close', () => replayViews.delete(v)); return; }
   const tut = /[?&]tut=1/.test(req.url), free = /[?&]free=1/.test(req.url), tv = /[?&]tv=1/.test(req.url);
   if (!tut && !free && !tv) return game.connect(sock);
+  if (tutorials.size >= MAX_SIDE_GAMES) return sock.close(); // each tutorial, free play or TV is a whole game with bots: a cap keeps the computer from being swamped
   const key = tv ? (/[?&]key=([a-z0-9]{6,24})(&|$)/.exec(req.url) || [])[1] : null;
   if (key && heldTv.has(key)) { const g = heldTv.get(key); heldTv.delete(key); g.heldUntil = 0; return g.connect(sock); }
   const g = new Game({ tut, free, tv }); tutorials.add(g); // tv: ESPORTS TV, the pro teams playing while you watch

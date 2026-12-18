@@ -97,7 +97,7 @@ export function downloadName(id) {
 const opened = new Map(); // id -> Buffer (kept until the server stops; not one of the 3)
 export function openUpload(buf) {
   if (!buf || buf.length > MAX_UPLOAD) return { error: 'That file is too big to be a replay.' };
-  let head; try { head = JSON.parse(zlib.gunzipSync(buf).toString('utf8', 0, 4000).split('\n')[0]); } catch { return { error: 'That is not an R62D replay file.' }; }
+  let head; try { head = JSON.parse(zlib.gunzipSync(buf.subarray(0, 65536), { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength: 1 << 20 }).toString('utf8', 0, 4000).split('\n')[0]); } catch { return { error: 'That is not an R62D replay file.' }; }
   if (!head || head.r62d !== 1) return { error: 'That is not an R62D replay file.' };
   if (head.v !== version()) return { error: 'That replay was made with an older version of the game, so it can no longer play back.' };
   for (const k of opened.keys()) if (opened.size >= 2) opened.delete(k); // only the last couple
@@ -111,7 +111,7 @@ function load(id) {
   if (cache && cache.id === id) return cache;
   let buf = opened.get(id);
   if (!buf) { const f = replayFile(id); if (!f) return null; buf = fs.readFileSync(f); }
-  let text; try { text = zlib.gunzipSync(buf, { finishFlush: zlib.constants.Z_SYNC_FLUSH }).toString('utf8'); } catch { return null; }
+  let text; try { text = zlib.gunzipSync(buf, { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength: 400 << 20 }).toString('utf8'); } catch { return null; }
   const lines = text.split('\n'); if (!lines[lines.length - 1]) lines.pop();
   let head; try { head = JSON.parse(lines.shift()); } catch { return null; }
   if (!head || head.v !== version() || !MAPS[head.map]) return null;
