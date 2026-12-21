@@ -167,3 +167,8 @@ only add to this file if it is a rule every session needs.
 - **Menus/presentation:** title screen (`#splash`, first click starts audio), menu music is composed live in `public/js/music.js`, levels/XP in `shared/progress.js` (awarded in `store.recordMatch`, sent to players as an `xp` message), end screen in `showEnd`/`playXp` (main.js). `window.__r62d` is a hook for screenshot tests (`st.forceEnd` shows the end screen).
 - **Saved data:** `server/store.js` keeps `profiles.json` and `matches.json` in `$R62D_DATA` — `~/.local/share/r62d/data`, shared by `play.sh` and the installed app (an old leftover copy that used to sit in the project was moved to `~/.local/share/r62d/old-project-data-copy`). Browsers keep a secret login token in localStorage (`r62d-token`). Key bindings + volumes are saved in the profile (`settings`), applied on join. `/api/profile`, `/api/match`, `/api/players` feed the Profile page. Loadouts per operator live in `shared/operators.js` (`LOADOUTS`).
 
+
+## Shared learnings (all his apps and games)
+
+Read `../SHARED-LEARNINGS.md` before building something new; add a line there when you learn
+something the other projects could use. This project's crosscheck: `docs/shared-learnings-check.md`.
